@@ -1,7 +1,7 @@
 "use client";
 
 import { BACKEND_BASE_URL } from "@/lib/api";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
@@ -23,6 +23,98 @@ export default function AdminLayout({
   const pathname = usePathname();
   const router = useRouter();
   const [loggingOut, setLoggingOut] = useState(false);
+
+  const [session, setSession] = useState<{
+    pathname: string;
+    status: "checking" | "authorized" | "unavailable";
+  }>({ pathname: "", status: "checking" });
+
+  const [sessionRetry, setSessionRetry] = useState(0);
+
+  useEffect(() => {
+    if (pathname === "/admin/login") {
+      setSession({ pathname: "", status: "checking" });
+      return;
+    }
+
+    const controller = new AbortController();
+
+    setSession((previous) =>
+      previous.status === "authorized"
+        ? previous
+        : { pathname, status: "checking" }
+    );
+
+    async function validateSession() {
+      try {
+        const token = localStorage.getItem(
+          "josh-slumber-blis-admin-token"
+        );
+
+        if (!token) {
+          localStorage.removeItem("josh-slumber-blis-admin-user");
+          setSession({ pathname, status: "checking" });
+          router.replace("/admin/login");
+          return;
+        }
+
+        const response = await fetch(
+          `${BACKEND_BASE_URL}/api/admin/me`,
+          {
+            headers: {
+              Accept: "application/json",
+              Authorization: `Bearer ${token}`,
+            },
+            cache: "no-store",
+            signal: controller.signal,
+          }
+        );
+
+        if (controller.signal.aborted) return;
+
+        if (
+          localStorage.getItem("josh-slumber-blis-admin-token") !== token
+        ) {
+          setSessionRetry((value) => value + 1);
+          return;
+        }
+
+        if (response.status === 401 || response.status === 403) {
+          localStorage.removeItem("josh-slumber-blis-admin-token");
+          localStorage.removeItem("josh-slumber-blis-admin-user");
+          setSession({ pathname, status: "checking" });
+          router.replace("/admin/login");
+          return;
+        }
+
+        if (!response.ok) {
+          throw new Error("Unable to verify admin session.");
+        }
+
+        const data = await response.json();
+
+        if (controller.signal.aborted) return;
+
+        if (data.success !== true || data.user?.is_admin !== true) {
+          throw new Error("Unable to verify administrator access.");
+        }
+
+        setSession({ pathname, status: "authorized" });
+      } catch {
+        if (!controller.signal.aborted) {
+          setSession((previous) =>
+            previous.status === "authorized"
+              ? previous
+              : { pathname, status: "unavailable" }
+          );
+        }
+      }
+    }
+
+    void validateSession();
+
+    return () => controller.abort();
+  }, [pathname, router, sessionRetry]);
 
   async function handleLogout() {
     if (loggingOut) return;
@@ -56,6 +148,40 @@ export default function AdminLayout({
 
   if (pathname === "/admin/login") {
     return <>{children}</>;
+  }
+
+  if (session.status !== "authorized") {
+    const unavailable =
+      session.pathname === pathname &&
+      session.status === "unavailable";
+
+    return (
+      <main className="flex min-h-screen items-center justify-center bg-background px-6">
+        <div className="max-w-sm text-center">
+          <h1 className="text-lg font-bold text-brand-navy">
+            {unavailable
+              ? "Unable to verify your session"
+              : "Verifying your session..."}
+          </h1>
+
+          <p className="mt-2 text-sm text-text-muted">
+            {unavailable
+              ? "Please check your connection and try again."
+              : "Please wait while we verify your administrator access."}
+          </p>
+
+          {unavailable && (
+            <button
+              type="button"
+              onClick={() => setSessionRetry((value) => value + 1)}
+              className="mt-5 rounded-xl bg-brand-navy px-6 py-3 text-sm font-semibold text-white"
+            >
+              Try Again
+            </button>
+          )}
+        </div>
+      </main>
+    );
   }
 
   return (
