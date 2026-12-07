@@ -79,11 +79,7 @@ async function getMattressCategoryIds(): Promise<Set<number>> {
 }
 
 function formatPrice(price: string | number) {
-  return new Intl.NumberFormat("en-UG", {
-    style: "currency",
-    currency: "UGX",
-    maximumFractionDigits: 0,
-  }).format(Number(price));
+  return `UGX ${Number(price).toLocaleString("en-UG")}`;
 }
 
 function getPrimaryImage(product: Product) {

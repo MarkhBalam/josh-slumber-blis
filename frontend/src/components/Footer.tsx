@@ -171,7 +171,7 @@ export default function Footer() {
           <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
             <p className="text-xs leading-5 text-white/45">
               © {new Date().getFullYear()} Josh Slumber
-              Blis. All rights reserved.
+              Bliss. All rights reserved.
             </p>
 
             <div className="flex flex-wrap items-center gap-x-5 gap-y-2 text-xs text-white/45">

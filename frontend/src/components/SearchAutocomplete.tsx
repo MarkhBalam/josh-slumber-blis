@@ -94,11 +94,7 @@ function SearchIcon({
 }
 
 function formatPrice(price: string | number) {
-  return new Intl.NumberFormat("en-UG", {
-    style: "currency",
-    currency: "UGX",
-    maximumFractionDigits: 0,
-  }).format(Number(price));
+  return `UGX ${Number(price).toLocaleString("en-UG")}`;
 }
 
 function getProductImage(product: ProductSuggestion) {
@@ -512,7 +508,7 @@ export default function SearchAutocomplete({
   const dropdown =
     isOpen && query.trim() ? (
       <div
-        className={`absolute left-0 right-0 top-full z-[100] overflow-hidden border border-border-soft bg-white shadow-2xl ${
+        className={`absolute left-0 right-0 top-full z-[100] max-h-[60dvh] overflow-x-hidden overflow-y-auto overscroll-contain border border-border-soft bg-white shadow-2xl ${
           variant === "desktop"
             ? "mt-1 rounded-b-2xl rounded-t-md"
             : "mt-2 rounded-2xl"
@@ -620,6 +616,13 @@ export default function SearchAutocomplete({
                         product
                       );
 
+                    const isSingleVariant =
+                      product.variants.length === 1;
+
+                    const sizeLabel = isSingleVariant
+                      ? product.variants[0]?.size_label?.trim()
+                      : null;
+
                     return (
                       <button
                         key={product.id}
@@ -644,7 +647,7 @@ export default function SearchAutocomplete({
                             : "hover:bg-surface-soft"
                         }`}
                       >
-                        <div className="h-11 w-11 shrink-0 overflow-hidden rounded-lg border border-border-soft bg-surface-soft">
+                        <div className="h-[52px] w-[52px] shrink-0 overflow-hidden rounded-lg border border-border-soft bg-surface-soft">
                           {image ? (
                             <img
                               src={image}
@@ -668,32 +671,17 @@ export default function SearchAutocomplete({
                             />
                           </p>
 
-                          <div className="mt-0.5 flex flex-wrap items-center gap-x-2 text-[11px] text-text-muted">
-                            {product.brand && (
+                          <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-text-muted">
+                            {sizeLabel && (
                               <span>
-                                {
-                                  product.brand
-                                }
+                                Size: {sizeLabel}
                               </span>
                             )}
 
-                            {product.category && (
-                              <span>
-                                {
-                                  product
-                                    .category
-                                    .name
-                                }
-                              </span>
-                            )}
-
-                            {lowestPrice !==
-                              null && (
+                            {lowestPrice !== null && (
                               <span className="font-semibold text-brand-navy">
-                                From{" "}
-                                {formatPrice(
-                                  lowestPrice
-                                )}
+                                {!isSingleVariant && "From "}
+                                {formatPrice(lowestPrice)}
                               </span>
                             )}
                           </div>

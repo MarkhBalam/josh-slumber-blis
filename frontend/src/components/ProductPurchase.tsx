@@ -64,6 +64,48 @@ export default function ProductPurchase({
     ? Number(selectedVariant.price) * quantity
     : 0;
 
+  const whatsappNumber =
+    process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || "";
+
+  const whatsappConfigured = /^[1-9][0-9]{7,14}$/.test(
+    whatsappNumber
+  );
+
+  function handleWhatsAppEnquiry() {
+    if (!whatsappConfigured) return;
+
+    const message = [
+      "Hello Josh Slumber Bliss, I'm interested in this product.",
+      "",
+      `Product: ${product.name}`,
+    ];
+
+    if (selectedVariant) {
+      if (selectedVariant.size_label) {
+        message.push(`Size: ${selectedVariant.size_label}`);
+      } else if (
+        selectedVariant.label &&
+        selectedVariant.label.toLowerCase() !== "standard"
+      ) {
+        message.push(`Option: ${selectedVariant.label}`);
+      }
+
+      message.push(`Quantity: ${quantity}`);
+      message.push(`Unit price: ${formatPrice(selectedVariant.price)}`);
+    }
+
+    message.push(
+      "",
+      "Could you please provide more information?",
+      "",
+      `Product link: ${window.location.origin}/products/${encodeURIComponent(product.slug)}`
+    );
+
+    const url = `https://wa.me/${whatsappNumber}?text=${encodeURIComponent(message.join("\n"))}`;
+
+    window.open(url, "_blank", "noopener,noreferrer");
+  }
+
   function handleAddToCart() {
     if (!selectedVariant) return;
 
@@ -275,16 +317,15 @@ export default function ProductPurchase({
           )}
         </button>
 
-        <a
-          href="#"
-          onClick={(event) => event.preventDefault()}
-          aria-disabled="true"
-          title="WhatsApp enquiries are not configured yet"
-          className="flex min-h-12 cursor-not-allowed items-center justify-center gap-2 rounded-xl border border-brand-navy/25 px-5 py-3 text-sm font-bold text-brand-navy opacity-60"
+        <button
+          type="button"
+          onClick={handleWhatsAppEnquiry}
+          disabled={!whatsappConfigured}
+          className="flex min-h-12 items-center justify-center gap-2 rounded-xl border border-brand-navy/25 px-5 py-3 text-sm font-bold text-brand-navy transition-all duration-200 hover:border-brand-navy hover:bg-brand-navy/5 disabled:cursor-not-allowed disabled:opacity-60"
         >
           <MessageCircle size={18} />
           Ask on WhatsApp
-        </a>
+        </button>
       </div>
     </div>
   );
