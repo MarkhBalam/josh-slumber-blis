@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { getProducts } from "@/lib/api";
+import { getProducts, BACKEND_BASE_URL } from "@/lib/api";
 import JSBProductCardAction from "@/components/JSBProductCardAction";
 
 type ProductVariant = {
@@ -52,7 +52,7 @@ function collectCategoryIds(category: Category): number[] {
 async function getMattressCategoryIds(): Promise<Set<number>> {
   try {
     const response = await fetch(
-      "http://127.0.0.1:8000/api/categories",
+      `${BACKEND_BASE_URL}/api/categories`,
       { cache: "no-store" }
     );
 
@@ -174,7 +174,7 @@ export default async function ShopPage({
                 primaryImage?.image_path ?? null;
 
               const imageUrl = imagePath
-                ? `http://127.0.0.1:8000/storage/${imagePath}`
+                ? `${BACKEND_BASE_URL}/storage/${imagePath}`
                 : null;
 
               const isMattress =

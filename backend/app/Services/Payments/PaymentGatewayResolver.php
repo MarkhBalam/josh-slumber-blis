@@ -23,9 +23,24 @@ class PaymentGatewayResolver
             );
         }
 
+        return $this->resolveProvider($gateway);
+    }
+
+    /**
+     * Resolve a specific payment provider.
+     *
+     * This also allows historical payments to be
+     * verified using their original payment provider.
+     */
+    public function resolveProvider(
+        string $gateway
+    ): PaymentGatewayInterface {
         return match ($gateway) {
             'flutterwave' => $this->resolveFlutterwave(),
+
             'pesapal' => $this->resolvePesapal(),
+
+            'marzpay' => $this->resolveMarzPay(),
 
             default => throw new InvalidArgumentException(
                 "Unsupported payment gateway: {$gateway}"
@@ -59,5 +74,19 @@ class PaymentGatewayResolver
         }
 
         return app(PesapalGateway::class);
+    }
+
+    /**
+     * Resolve MarzPay implementation.
+     */
+    private function resolveMarzPay(): PaymentGatewayInterface
+    {
+        if (! class_exists(MarzPayGateway::class)) {
+            throw new RuntimeException(
+                'MarzPay integration is not installed yet.'
+            );
+        }
+
+        return app(MarzPayGateway::class);
     }
 }

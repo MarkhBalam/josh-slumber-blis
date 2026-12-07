@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { BACKEND_BASE_URL } from "@/lib/api";
 import { useRouter } from "next/navigation";
 
 type ProductImage = {
@@ -69,6 +70,26 @@ function formatDate(date: string) {
 }
 
 function formatPaymentMethod(method: string) {
+  switch (method) {
+    case "cash_on_delivery":
+      return "Cash on Delivery";
+
+    case "mobile_money":
+      return "Mobile Money";
+
+    case "mtn_mobile_money":
+      return "MTN Mobile Money";
+
+    case "airtel_money":
+      return "Airtel Money";
+
+    case "bank_transfer":
+      return "Bank Transfer";
+
+    case "card":
+      return "Card";
+  }
+
   return method
     .split("_")
     .map(
@@ -154,7 +175,7 @@ export default function AdminOrdersPage() {
 
       try {
         const response = await fetch(
-          "http://127.0.0.1:8000/api/admin/orders",
+          `${BACKEND_BASE_URL}/api/admin/orders`,
           {
             headers: {
               Accept: "application/json",

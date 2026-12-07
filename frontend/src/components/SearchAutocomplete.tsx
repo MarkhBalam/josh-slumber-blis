@@ -1,5 +1,6 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import {
   FormEvent,
   KeyboardEvent,
@@ -9,7 +10,7 @@ import {
 } from "react";
 import { useRouter } from "next/navigation";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = BACKEND_BASE_URL;
 const DEBOUNCE_TIME = 250;
 
 type CategorySuggestion = {

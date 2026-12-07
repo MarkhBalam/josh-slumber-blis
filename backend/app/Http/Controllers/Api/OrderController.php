@@ -9,10 +9,14 @@ use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
 class OrderController extends Controller
 {
+    private const MAX_AMOUNT_MINOR = 999999999999;
+    private const MAX_QUANTITY = 4294967295;
+
     /*
     |--------------------------------------------------------------------------
     | Create Order
@@ -33,7 +37,7 @@ class OrderController extends Controller
             'payment_method' => [
                 'required',
                 'string',
-                'in:cash_on_delivery,mtn_mobile_money,airtel_money,card',
+                Rule::in($this->allowedPaymentMethods()),
             ],
 
             'items' => ['required', 'array', 'min:1'],
@@ -48,6 +52,7 @@ class OrderController extends Controller
                 'required',
                 'integer',
                 'min:1',
+                'max:' . self::MAX_QUANTITY,
             ],
         ]);
 
@@ -59,7 +64,7 @@ class OrderController extends Controller
             $validated,
             $paymentAccessToken
         ) {
-            $subtotal = 0;
+            $subtotalMinor = 0;
             $preparedItems = [];
 
             foreach ($validated['items'] as $item) {
@@ -69,6 +74,7 @@ class OrderController extends Controller
 
                 if (
                     ! $variant->is_active ||
+                    ! $variant->product->is_active ||
                     $variant->stock_status !== 'in_stock'
                 ) {
                     throw ValidationException::withMessages([
@@ -78,11 +84,56 @@ class OrderController extends Controller
                     ]);
                 }
 
-                $quantity = (int) $item['quantity'];
-                $unitPrice = (float) $variant->price;
-                $lineSubtotal = $unitPrice * $quantity;
+                if (
+                    $variant->price === null ||
+                    ! is_numeric($variant->price) ||
+                    (float) $variant->price <= 0
+                ) {
+                    throw ValidationException::withMessages([
+                        'items' => [
+                            "{$variant->product->name} - {$variant->label} does not have a valid price.",
+                        ],
+                    ]);
+                }
 
-                $subtotal += $lineSubtotal;
+                $quantity = (int) $item['quantity'];
+
+                $unitPriceMinor = (int) round(
+                    (float) $variant->price * 100
+                );
+
+                if (
+                    $unitPriceMinor <= 0 ||
+                    $unitPriceMinor > self::MAX_AMOUNT_MINOR ||
+                    $quantity > intdiv(
+                        self::MAX_AMOUNT_MINOR,
+                        $unitPriceMinor
+                    )
+                ) {
+                    throw ValidationException::withMessages([
+                        'items' => [
+                            'An order item exceeds the supported monetary limit.',
+                        ],
+                    ]);
+                }
+
+                $lineSubtotalMinor = $unitPriceMinor * $quantity;
+
+                if (
+                    $lineSubtotalMinor >
+                    self::MAX_AMOUNT_MINOR - $subtotalMinor
+                ) {
+                    throw ValidationException::withMessages([
+                        'items' => [
+                            'The order total exceeds the supported monetary limit.',
+                        ],
+                    ]);
+                }
+
+                $subtotalMinor += $lineSubtotalMinor;
+
+                $unitPrice = $unitPriceMinor / 100;
+                $lineSubtotal = $lineSubtotalMinor / 100;
 
                 $preparedItems[] = [
                     'product_id' => $variant->product_id,
@@ -95,12 +146,64 @@ class OrderController extends Controller
                 ];
             }
 
+            if (
+                config('services.payment_gateway') === 'marzpay' &&
+                $validated['payment_method'] !== 'cash_on_delivery'
+            ) {
+                if (
+                    $subtotalMinor < 50000 ||
+                    $subtotalMinor > 1000000000
+                ) {
+                    throw ValidationException::withMessages([
+                        'payment_method' => [
+                            'Mobile Money payments must be between UGX 500 and UGX 10,000,000. Please adjust your order or choose Cash on Delivery.',
+                        ],
+                    ]);
+                }
+
+                if ($subtotalMinor % 100 !== 0) {
+                    throw ValidationException::withMessages([
+                        'payment_method' => [
+                            'Mobile Money payments require a whole-number UGX amount. Please choose Cash on Delivery.',
+                        ],
+                    ]);
+                }
+            }
+
+            $subtotal = $subtotalMinor / 100;
+
             // Delivery is currently free within Uganda.
             $deliveryFee = 0;
 
-            $phone = $this->normalizePhone(
-                $validated['phone']
-            );
+            $rawPhone = trim($validated['phone']);
+
+            if (
+                ! preg_match(
+                    '/^\+?[0-9\s()-]+$/D',
+                    $rawPhone
+                )
+            ) {
+                throw ValidationException::withMessages([
+                    'phone' => [
+                        'Please enter a valid Ugandan phone number.',
+                    ],
+                ]);
+            }
+
+            $phone = $this->normalizePhone($rawPhone);
+
+            if (
+                ! preg_match(
+                    '/^256[1-9][0-9]{8}$/D',
+                    $phone
+                )
+            ) {
+                throw ValidationException::withMessages([
+                    'phone' => [
+                        'Please enter a valid Ugandan phone number.',
+                    ],
+                ]);
+            }
 
             $order = Order::create([
                 'order_number' => $this->generateOrderNumber(),
@@ -144,6 +247,39 @@ class OrderController extends Controller
             // The frontend must never place it in a URL.
             'payment_access_token' => $paymentAccessToken,
         ], 201);
+    }
+
+    /*
+    |--------------------------------------------------------------------------
+    | Allowed Payment Methods
+    |--------------------------------------------------------------------------
+    */
+
+    private function allowedPaymentMethods(): array
+    {
+        return match (config('services.payment_gateway')) {
+            'marzpay' => [
+                'cash_on_delivery',
+                'mobile_money',
+
+                // Retain compatibility with existing payment methods.
+                'mtn_mobile_money',
+                'airtel_money',
+            ],
+
+            'pesapal' => [
+                'cash_on_delivery',
+                'mtn_mobile_money',
+                'airtel_money',
+                'card',
+            ],
+
+            // Do not accept online payment methods when the
+            // configured gateway is unsupported or unavailable.
+            default => [
+                'cash_on_delivery',
+            ],
+        };
     }
 
     /*

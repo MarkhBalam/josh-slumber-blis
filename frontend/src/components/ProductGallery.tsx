@@ -1,5 +1,6 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import { useMemo, useState } from "react";
 
 type ProductImage = {
@@ -16,7 +17,7 @@ type Props = {
 };
 
 function getImageUrl(imagePath: string) {
-  return `http://127.0.0.1:8000/storage/${imagePath}`;
+  return `${BACKEND_BASE_URL}/storage/${imagePath}`;
 }
 
 export default function ProductGallery({

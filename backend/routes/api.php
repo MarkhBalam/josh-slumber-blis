@@ -6,6 +6,7 @@ use App\Http\Controllers\Api\AdminOrderController;
 use App\Http\Controllers\Api\AdminProductController;
 use App\Http\Controllers\Api\CategoryController;
 use App\Http\Controllers\Api\HeroSlideController;
+use App\Http\Controllers\Api\MarzPayWebhookController;
 use App\Http\Controllers\Api\OrderController;
 use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ProductController;
@@ -38,22 +39,25 @@ Route::get('/hero-slides', [HeroSlideController::class, 'index']);
 |--------------------------------------------------------------------------
 */
 
-Route::post('/orders', [OrderController::class, 'store']);
+Route::post(
+    '/orders',
+    [OrderController::class, 'store']
+)->middleware('throttle:10,1,order-creation:');
 
 Route::post(
     '/orders/customer',
     [OrderController::class, 'customerOrders']
-)->middleware('throttle:10,1');
+)->middleware('throttle:10,1,customer-orders:');
 
 Route::post(
     '/orders/confirmation',
     [OrderController::class, 'confirmationDetails']
-)->middleware('throttle:10,1');
+)->middleware('throttle:30,1,order-confirmation:');
 
 Route::get(
     '/orders/{orderNumber}',
     [OrderController::class, 'show']
-)->middleware('throttle:10,1');
+)->middleware('throttle:10,1,order-tracking:');
 
 /*
 |--------------------------------------------------------------------------
@@ -65,9 +69,6 @@ Route::get(
 | This allows guest authorization tokens to be submitted
 | in the request body rather than URL query parameters.
 |
-| Actual payment processing remains disabled until a
-| supported gateway is fully integrated and configured.
-|
 | Webhook authenticity and transaction details must be
 | verified before updating any payment or order status.
 |
@@ -77,15 +78,27 @@ Route::get(
 Route::post(
     '/payments/initialize',
     [PaymentController::class, 'initialize']
-)->middleware('throttle:10,1');
+)->middleware('throttle:10,1,payment-initialization:');
 
 // Verify online payment
 Route::post(
     '/payments/verify',
     [PaymentController::class, 'verify']
-)->middleware('throttle:30,1');
+)->middleware('throttle:30,1,payment-verification:');
 
-// Receive payment provider webhook
+// Cancel an unsuccessful online order
+Route::post(
+    '/payments/cancel-order',
+    [PaymentController::class, 'cancelOrder']
+)->middleware('throttle:5,1,payment-cancellation:');
+
+// Receive MarzPay signed collection webhooks
+Route::post(
+    '/payments/webhook/marzpay',
+    MarzPayWebhookController::class
+);
+
+// Receive existing payment provider webhooks
 Route::match(
     ['get', 'post'],
     '/payments/webhook/{provider}',
@@ -95,8 +108,34 @@ Route::match(
 // Pesapal customer return callback.
 // A redirect is not proof of payment.
 Route::get('/payments/callback/pesapal', function () {
+    $frontendUrl = config('app.frontend_url');
+
+    if (
+        ! is_string($frontendUrl) ||
+        ! filter_var($frontendUrl, FILTER_VALIDATE_URL)
+    ) {
+        abort(503, 'Frontend URL is not configured correctly.');
+    }
+
+    $parts = parse_url($frontendUrl);
+
+    if (
+        ! in_array($parts['scheme'] ?? '', ['http', 'https'], true) ||
+        empty($parts['host']) ||
+        isset($parts['user']) ||
+        isset($parts['pass']) ||
+        isset($parts['query']) ||
+        isset($parts['fragment']) ||
+        (
+            app()->environment('production') &&
+            ($parts['scheme'] ?? '') !== 'https'
+        )
+    ) {
+        abort(503, 'Frontend URL is not configured correctly.');
+    }
+
     return redirect()->away(
-        'http://localhost:3000/payment-return'
+        rtrim($frontendUrl, '/') . '/payment-return'
     );
 });
 
@@ -106,7 +145,10 @@ Route::get('/payments/callback/pesapal', function () {
 |--------------------------------------------------------------------------
 */
 
-Route::post('/admin/login', [AdminAuthController::class, 'login']);
+Route::post(
+    '/admin/login',
+    [AdminAuthController::class, 'login']
+)->middleware('throttle:5,1,admin-login:');
 
 /*
 |--------------------------------------------------------------------------

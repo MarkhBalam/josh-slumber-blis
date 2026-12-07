@@ -1,5 +1,6 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import {
   ChangeEvent,
   FormEvent,
@@ -10,7 +11,7 @@ import {
 import Link from "next/link";
 import { useParams, useRouter } from "next/navigation";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = BACKEND_BASE_URL;
 
 type Category = {
   id: number;

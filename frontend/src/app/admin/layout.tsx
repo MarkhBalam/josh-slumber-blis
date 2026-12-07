@@ -1,5 +1,6 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Image from "next/image";
@@ -34,7 +35,7 @@ export default function AdminLayout({
 
     try {
       if (token) {
-        await fetch("http://127.0.0.1:8000/api/admin/logout", {
+        await fetch(`${BACKEND_BASE_URL}/api/admin/logout`, {
           method: "POST",
           headers: {
             Accept: "application/json",

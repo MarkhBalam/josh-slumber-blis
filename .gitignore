@@ -40,3 +40,13 @@ yarn-error.log*
 # IDE
 .idea/
 .vscode/
+
+# Local development backups
+*.bak
+*.backup
+*.before-tracking
+*.before-single-size
+*.before-pesapal
+
+# Root dependency directory
+/node_modules/

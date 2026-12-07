@@ -94,4 +94,37 @@ return [
         'production_url' => 'https://pay.pesapal.com/v3/api',
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | MarzPay API
+    |--------------------------------------------------------------------------
+    |
+    | MarzPay uses HTTP Basic Authentication.
+    |
+    | Mobile money collections support MTN and Airtel.
+    | Card payments must remain disabled until available.
+    |
+    | Credentials must remain in the backend .env file.
+    |
+    */
+
+    'marzpay' => [
+        'base_url' => env(
+            'MARZPAY_BASE_URL',
+            'https://wallet.wearemarz.com/api/v1'
+        ),
+
+        'api_key' => env('MARZPAY_API_KEY'),
+
+        'api_secret' => env('MARZPAY_API_SECRET'),
+
+        'country' => env('MARZPAY_COUNTRY', 'UG'),
+
+        'currency' => env('MARZPAY_CURRENCY', 'UGX'),
+
+        'callback_url' => env('MARZPAY_CALLBACK_URL'),
+
+        'webhook_secret' => env('MARZPAY_WEBHOOK_SECRET'),
+    ],
+
 ];

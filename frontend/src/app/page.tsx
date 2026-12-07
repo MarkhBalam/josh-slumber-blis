@@ -6,9 +6,9 @@ import HeroCarousel, {
 } from "@/components/HeroCarousel";
 
 import JSBProductCardAction from "@/components/JSBProductCardAction";
-import { getProducts } from "@/lib/api";
+import { getProducts, BACKEND_BASE_URL } from "@/lib/api";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = BACKEND_BASE_URL;
 
 type ProductVariant = {
   id: number;

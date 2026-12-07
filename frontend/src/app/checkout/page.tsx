@@ -1,17 +1,37 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { FormEvent, useRef, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
+import { BACKEND_BASE_URL } from "@/lib/api";
 
 import { useCartStore } from "@/store/cartStore";
 import { useCheckoutStore } from "@/store/checkoutStore";
 import {
-  clearPendingPayment,
   getPendingPayment,
   savePendingPayment,
   type PendingPaymentSession,
 } from "@/lib/paymentSession";
+
+function normalizePaymentPhone(value: string): string | null {
+  const raw = value.trim();
+
+  if (!/^\+?[0-9\s()-]+$/.test(raw)) {
+    return null;
+  }
+
+  let digits = raw.replace(/\D/g, "");
+
+  if (/^0[37][0-9]{8}$/.test(digits)) {
+    digits = `256${digits.slice(1)}`;
+  } else if (/^[37][0-9]{8}$/.test(digits)) {
+    digits = `256${digits}`;
+  }
+
+  return /^256[37][0-9]{8}$/.test(digits)
+    ? `+${digits}`
+    : null;
+}
 
 function formatPrice(price: number) {
   return `UGX ${price.toLocaleString("en-UG")}`;
@@ -22,7 +42,7 @@ function getProductImageUrl(imagePath?: string | null) {
     return null;
   }
 
-  return `http://127.0.0.1:8000/storage/${imagePath}`;
+  return `${BACKEND_BASE_URL}/storage/${imagePath}`;
 }
 
 const paymentMethods = [
@@ -30,21 +50,19 @@ const paymentMethods = [
     value: "cash_on_delivery",
     label: "Cash on Delivery",
     description: "Pay when your order is delivered.",
+    disabled: false,
   },
   {
-    value: "mtn_mobile_money",
-    label: "MTN Mobile Money",
-    description: "Pay using your MTN MoMo wallet.",
+    value: "mobile_money",
+    label: "Mobile Money",
+    description: "Pay using MTN MoMo or Airtel Money.",
+    disabled: false,
   },
   {
-    value: "airtel_money",
-    label: "Airtel Money",
-    description: "Pay using your Airtel Money wallet.",
-  },
-  {
-    value: "card",
-    label: "Visa / Mastercard",
-    description: "Pay securely with your debit or credit card.",
+    value: "bank_transfer",
+    label: "Bank Transfer",
+    description: "Service currently unavailable.",
+    disabled: true,
   },
 ];
 
@@ -112,7 +130,7 @@ export default function CheckoutPage() {
 
   // Old saved payment choices are treated as Cash on Delivery.
   const selectedPaymentMethod = paymentMethods.some(
-    (method) => method.value === paymentMethod
+    (method) => method.value === paymentMethod && !method.disabled
   )
     ? paymentMethod
     : "cash_on_delivery";
@@ -121,17 +139,26 @@ export default function CheckoutPage() {
     (state) => state.clearCheckout
   );
 
+  const [useDifferentPaymentPhone, setUseDifferentPaymentPhone] =
+    useState(false);
+
+  const [alternativePaymentPhone, setAlternativePaymentPhone] =
+    useState("");
+
+  const selectedPaymentPhone = useDifferentPaymentPhone
+    ? alternativePaymentPhone.trim()
+    : phone.trim();
+
   const [isSubmitting, setIsSubmitting] =
     useState(false);
+
+  const submissionInProgress = useRef(false);
 
   const [error, setError] =
     useState("");
 
   const [conflictingPayment, setConflictingPayment] =
     useState<PendingPaymentSession | null>(null);
-
-  const [confirmNewOrder, setConfirmNewOrder] =
-    useState(false);
 
   const totalItems = items.reduce(
     (total, item) => total + item.quantity,
@@ -149,16 +176,84 @@ export default function CheckoutPage() {
   ) {
     event.preventDefault();
 
+    if (submissionInProgress.current || isSubmitting) return;
+
+    if (typeof navigator !== "undefined" && navigator.locks) {
+      await navigator.locks.request(
+        "jsb-checkout-submission",
+        { ifAvailable: true },
+        async (lock) => {
+          if (!lock) {
+            setError(
+              "Checkout is already in progress in another tab."
+            );
+            return;
+          }
+
+          await submitCheckout();
+        }
+      );
+
+      return;
+    }
+
+    await submitCheckout();
+  }
+
+  async function submitCheckout() {
     if (items.length === 0) {
       setError("Your cart is empty.");
       return;
     }
 
+    if (submissionInProgress.current || isSubmitting) return;
+
+    const existingPayment = getPendingPayment();
+
+    if (existingPayment) {
+      setConflictingPayment(existingPayment);
+      router.push("/payment-return");
+      return;
+    }
+
+    const paymentPhone =
+      selectedPaymentMethod === "mobile_money"
+        ? normalizePaymentPhone(selectedPaymentPhone)
+        : null;
+
+    if (
+      selectedPaymentMethod === "mobile_money" &&
+      !paymentPhone
+    ) {
+      setError("Please enter a valid Ugandan Mobile Money number.");
+      return;
+    }
+
+    try {
+      const storageTestKey = "jsb_checkout_storage_test";
+
+      localStorage.setItem(storageTestKey, "1");
+
+      if (localStorage.getItem(storageTestKey) !== "1") {
+        throw new Error("Persistent storage unavailable.");
+      }
+
+      localStorage.removeItem(storageTestKey);
+
+      sessionStorage.setItem(storageTestKey, "1");
+      sessionStorage.removeItem(storageTestKey);
+    } catch {
+      setError(
+        "Please enable browser storage before placing your order. This helps us safely recover your order if checkout is interrupted."
+      );
+      return;
+    }
+
+    submissionInProgress.current = true;
     setError("");
     setIsSubmitting(true);
 
-    const apiUrl =
-      process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+    const apiUrl = BACKEND_BASE_URL;
 
     const checkoutPayload = {
       customer_name: customerName,
@@ -174,35 +269,26 @@ export default function CheckoutPage() {
       })),
     };
 
-    // Stable for this checkout, so retries reuse the same order.
+    // Preserve the original checkout items for payment recovery.
     const checkoutFingerprint = JSON.stringify({
-      ...checkoutPayload,
       items: [...checkoutPayload.items].sort(
         (a, b) => a.variant_id - b.variant_id
       ),
     });
 
     try {
-      const existingPayment = getPendingPayment();
+      const unresolvedPayment = getPendingPayment();
 
-      // Never create a new order while an earlier online order
-      // remains unresolved in this browser session.
-      if (
-        existingPayment &&
-        (selectedPaymentMethod === "cash_on_delivery" ||
-          existingPayment.checkoutFingerprint !== checkoutFingerprint)
-      ) {
-        setConflictingPayment(existingPayment);
-        setConfirmNewOrder(false);
-        throw new Error(
-          "You have an unfinished online payment for a different checkout. Choose an option below."
-        );
+      if (unresolvedPayment) {
+        setConflictingPayment(unresolvedPayment);
+        router.push("/payment-return");
+        return;
       }
 
-      let orderNumber = existingPayment?.orderNumber;
-      let paymentAccessToken = existingPayment?.paymentAccessToken;
+      let orderNumber: string | undefined;
+      let paymentAccessToken: string | undefined;
 
-      if (!existingPayment) {
+      {
         const response = await fetch(`${apiUrl}/api/orders`, {
           method: "POST",
           headers: {
@@ -274,6 +360,8 @@ export default function CheckoutPage() {
           orderNumber,
           paymentAccessToken,
           checkoutFingerprint,
+          provider: "marzpay",
+          paymentPhoneNumber: paymentPhone ?? undefined,
         });
       }
 
@@ -292,6 +380,9 @@ export default function CheckoutPage() {
           body: JSON.stringify({
             order_number: orderNumber,
             payment_access_token: paymentAccessToken,
+            ...(paymentPhone
+              ? { payment_phone_number: paymentPhone }
+              : {}),
           }),
         }
       );
@@ -305,25 +396,41 @@ export default function CheckoutPage() {
         );
       }
 
-      const checkoutUrl = paymentData?.data?.checkout_url;
+      const result = paymentData?.data;
 
       if (
-        typeof checkoutUrl !== "string" ||
-        !checkoutUrl.startsWith("https://")
+        paymentData?.success !== true ||
+        !result ||
+        result.provider !== "marzpay" ||
+        result.requires_redirect !== false ||
+        !["pending", "paid", "failed"].includes(result.status)
       ) {
         throw new Error(
-          `The payment provider returned an invalid checkout URL. Your order number is ${orderNumber}.`
+          `An unexpected payment response was received. Your order number is ${orderNumber}. Please check your payment status before trying again.`
         );
       }
 
-      window.location.assign(checkoutUrl);
+      // Payment status must be independently verified.
+      router.push("/payment-return");
+      return;
     } catch (caught) {
+      // Recover an existing online order instead of
+      // allowing another checkout submission.
+      const pendingPayment = getPendingPayment();
+
+      if (pendingPayment) {
+        setConflictingPayment(pendingPayment);
+        router.replace("/payment-return");
+        return;
+      }
+
       setError(
         caught instanceof Error
           ? caught.message
           : "Something went wrong while placing your order."
       );
     } finally {
+      submissionInProgress.current = false;
       setIsSubmitting(false);
     }
   }
@@ -356,6 +463,15 @@ export default function CheckoutPage() {
             >
               Start Shopping
             </Link>
+
+            <div className="mt-4">
+              <Link
+                href="/payment-return"
+                className="text-sm font-semibold text-brand-navy underline underline-offset-4"
+              >
+                Check an unfinished payment
+              </Link>
+            </div>
           </div>
         </section>
       </main>
@@ -404,6 +520,15 @@ export default function CheckoutPage() {
             Enter your contact and delivery information,
             then select your preferred payment method.
           </p>
+
+          <button
+            type="button"
+            disabled={isSubmitting}
+            onClick={() => router.push("/payment-return")}
+            className="mt-3 text-sm font-semibold text-brand-navy underline underline-offset-4 disabled:opacity-50"
+          >
+            Check an unfinished payment
+          </button>
         </div>
 
         <form
@@ -675,7 +800,10 @@ export default function CheckoutPage() {
                     <label
                       key={method.value}
                       className={[
-                        "relative cursor-pointer rounded-2xl border p-4 pr-11 transition",
+                        "relative rounded-2xl border p-4 pr-11 transition",
+                        method.disabled
+                          ? "cursor-not-allowed opacity-50"
+                          : "cursor-pointer",
                         isSelected
                           ? "border-brand-navy bg-brand-navy text-white"
                           : "border-border-soft bg-background text-text-main hover:border-brand-navy",
@@ -687,6 +815,7 @@ export default function CheckoutPage() {
                           name="paymentMethod"
                           value={method.value}
                           checked={isSelected}
+                          disabled={method.disabled || isSubmitting}
                           onChange={(event) =>
                             setPaymentMethod(
                               event.target.value
@@ -730,12 +859,76 @@ export default function CheckoutPage() {
                 })}
               </div>
 
+              {selectedPaymentMethod === "mobile_money" && (
+                <div className="mt-5 rounded-2xl border border-border-soft bg-background p-4 sm:p-5">
+                  <h3 className="text-sm font-bold text-brand-navy">
+                    Mobile Money Number
+                  </h3>
+
+                  <div className="mt-4 space-y-3">
+                    <label className="flex cursor-pointer items-center gap-3 text-sm text-text-main">
+                      <input
+                        type="radio"
+                        name="paymentPhoneChoice"
+                        checked={!useDifferentPaymentPhone}
+                        disabled={isSubmitting}
+                        onChange={() => setUseDifferentPaymentPhone(false)}
+                        className="h-4 w-4 accent-brand-navy"
+                      />
+                      Use my contact number
+                    </label>
+
+                    {!useDifferentPaymentPhone && (
+                      <div className="rounded-xl border border-border-soft bg-surface px-4 py-3">
+                        <p className="text-sm font-bold text-brand-navy">
+                          {phone.trim() || "Enter your contact number above"}
+                        </p>
+                      </div>
+                    )}
+
+                    <label className="flex cursor-pointer items-center gap-3 text-sm text-text-main">
+                      <input
+                        type="radio"
+                        name="paymentPhoneChoice"
+                        checked={useDifferentPaymentPhone}
+                        disabled={isSubmitting}
+                        onChange={() => setUseDifferentPaymentPhone(true)}
+                        className="h-4 w-4 accent-brand-navy"
+                      />
+                      Use a different number
+                    </label>
+
+                    {useDifferentPaymentPhone && (
+                      <input
+                        type="tel"
+                        inputMode="tel"
+                        autoComplete="off"
+                        aria-label="Alternative Mobile Money number"
+                        required
+                        maxLength={30}
+                        disabled={isSubmitting}
+                        value={alternativePaymentPhone}
+                        onChange={(event) =>
+                          setAlternativePaymentPhone(event.target.value)
+                        }
+                        placeholder="e.g. 0752 000 000"
+                        className="min-h-12 w-full rounded-2xl border border-border-soft bg-surface px-4 text-base text-text-main focus:border-brand-navy focus:outline-none"
+                      />
+                    )}
+                  </div>
+
+                  <p className="mt-4 text-xs leading-5 text-text-muted">
+                    A payment request will be sent to your selected number.
+                    Approve the request using your Mobile Money PIN on your phone.
+                  </p>
+                </div>
+              )}
+
               <div className="mt-5 rounded-2xl border border-border-soft bg-background p-4">
                 <p className="text-xs leading-5 text-text-muted">
-                  Cash on Delivery is available. For MTN Mobile Money,
-                  Airtel Money and Visa / Mastercard, you will be redirected
-                  to Pesapal's secure payment page. Online payments are
-                  currently running in sandbox test mode.
+                  Pay when your order is delivered or use your
+                  MTN MoMo or Airtel Money wallet.
+                  Bank Transfer is currently unavailable.
                 </p>
               </div>
             </section>
@@ -763,119 +956,29 @@ export default function CheckoutPage() {
                 <p className="mt-2 text-sm leading-6 text-text-muted">
                   Previous order:{" "}
                   <strong>{conflictingPayment.orderNumber}</strong>.
-                  You can return to its payment page or start a
-                  different order.
                 </p>
 
-                <div className="mt-4 flex flex-wrap gap-3">
+                <p className="mt-2 text-sm leading-6 text-text-muted">
+                  You have an unfinished payment. Please check its
+                  status before placing another order to avoid
+                  duplicate payments.
+                </p>
+
+                <div className="mt-4">
                   <button
                     type="button"
                     disabled={isSubmitting}
-                    onClick={async () => {
-                      setError("");
-                      setIsSubmitting(true);
-
-                      try {
-                        const apiUrl =
-                          process.env.NEXT_PUBLIC_API_URL ||
-                          "http://127.0.0.1:8000";
-
-                        const response = await fetch(
-                          `${apiUrl}/api/payments/initialize`,
-                          {
-                            method: "POST",
-                            headers: {
-                              "Content-Type": "application/json",
-                              Accept: "application/json",
-                            },
-                            body: JSON.stringify({
-                              order_number: conflictingPayment.orderNumber,
-                              payment_access_token:
-                                conflictingPayment.paymentAccessToken,
-                            }),
-                          }
-                        );
-
-                        const data = await response.json();
-
-                        if (!response.ok) {
-                          throw new Error(
-                            data.message ||
-                              "Unable to resume the previous payment."
-                          );
-                        }
-
-                        const url = data?.data?.checkout_url;
-
-                        if (
-                          typeof url !== "string" ||
-                          !url.startsWith("https://")
-                        ) {
-                          throw new Error(
-                            "The payment provider did not return a valid checkout URL."
-                          );
-                        }
-
-                        window.location.assign(url);
-                      } catch (caught) {
-                        setError(
-                          caught instanceof Error
-                            ? caught.message
-                            : "Unable to resume payment."
-                        );
-                      } finally {
-                        setIsSubmitting(false);
-                      }
-                    }}
+                    onClick={() => router.push("/payment-return")}
                     className="rounded-full bg-brand-navy px-5 py-3 text-sm font-bold text-white disabled:opacity-50"
                   >
-                    Resume Previous Payment
-                  </button>
-
-                  <button
-                    type="button"
-                    disabled={isSubmitting}
-                    onClick={() => setConfirmNewOrder(true)}
-                    className="rounded-full border border-border-soft px-5 py-3 text-sm font-bold text-brand-navy disabled:opacity-50"
-                  >
-                    Start a New Order
+                    Check Previous Payment
                   </button>
                 </div>
 
-                {confirmNewOrder && (
-                  <div className="mt-5 rounded-xl border border-danger/20 bg-danger/5 p-4">
-                    <p className="text-sm leading-6 text-text-main">
-                      <strong>Important:</strong> Starting a new order
-                      does not cancel your previous Pesapal payment.
-                      If you complete both payments, both orders may
-                      require attention. Only continue if you understand
-                      this.
-                    </p>
-
-                    <div className="mt-4 flex flex-wrap gap-3">
-                      <button
-                        type="button"
-                        onClick={() => {
-                          clearPendingPayment();
-                          setConflictingPayment(null);
-                          setConfirmNewOrder(false);
-                          setError("");
-                        }}
-                        className="rounded-full bg-brand-navy px-5 py-3 text-sm font-bold text-white"
-                      >
-                        I Understand, Continue
-                      </button>
-
-                      <button
-                        type="button"
-                        onClick={() => setConfirmNewOrder(false)}
-                        className="rounded-full border border-border-soft px-5 py-3 text-sm font-semibold text-brand-navy"
-                      >
-                        Keep Previous Order
-                      </button>
-                    </div>
-                  </div>
-                )}
+                <p className="mt-3 text-xs leading-5 text-text-muted">
+                  Checking your payment status will not initiate
+                  another payment.
+                </p>
               </section>
             )}
           </div>
@@ -1029,12 +1132,14 @@ export default function CheckoutPage() {
                 {isSubmitting ? (
                   <span className="flex items-center gap-2">
                     <span className="h-4 w-4 animate-spin rounded-full border-2 border-brand-navy/30 border-t-brand-navy" />
-                    Placing Order...
+                    {selectedPaymentMethod === "cash_on_delivery"
+                      ? "Placing Order..."
+                      : "Requesting Payment..."}
                   </span>
                 ) : (
                   selectedPaymentMethod === "cash_on_delivery"
                     ? "Place Order"
-                    : "Continue to Secure Payment"
+                    : "Request Mobile Money Payment"
                 )}
               </button>
 

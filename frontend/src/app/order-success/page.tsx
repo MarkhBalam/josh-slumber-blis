@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { BACKEND_BASE_URL } from "@/lib/api";
 import { Suspense, useEffect, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
@@ -87,9 +88,7 @@ function OrderSuccessContent() {
           throw new Error("Invalid confirmation session.");
         }
 
-        const apiUrl =
-          process.env.NEXT_PUBLIC_API_URL ||
-          "http://127.0.0.1:8000";
+        const apiUrl = BACKEND_BASE_URL;
 
         const response = await fetch(
           `${apiUrl}/api/orders/confirmation`,
@@ -169,7 +168,15 @@ function OrderSuccessContent() {
     firstDescription =
       "We're securely retrieving your order information.";
   } else if (confirmationState === "verified") {
-    if (isCashOnDelivery) {
+    if (confirmation?.order_status === "cancelled") {
+      firstTitle = "Order Cancelled";
+      firstDescription =
+        "This order has been cancelled and will not proceed to delivery.";
+
+      secondTitle = "Need Assistance?";
+      secondDescription =
+        "Please contact us if you have any questions about this order or its payment.";
+    } else if (isCashOnDelivery) {
       firstTitle = "Order Received";
       firstDescription =
         "We've received your order and will contact you to confirm the details before delivery.";
@@ -216,6 +223,48 @@ function OrderSuccessContent() {
     }
   }
 
+  let headerLabel = "Order Confirmation";
+  let headerTitle = "Order Status Not Confirmed";
+  let headerDescription =
+    "Please track your order to confirm its current status.";
+  let showSuccessIcon = false;
+
+  if (confirmationState === "loading") {
+    headerTitle = "Checking Your Order";
+    headerDescription =
+      "Please wait while we retrieve your order details.";
+  } else if (confirmationState === "verified") {
+    if (confirmation?.order_status === "cancelled") {
+      headerTitle = "Order Cancelled";
+      headerDescription =
+        "This order is no longer active.";
+    } else if (isCashOnDelivery) {
+      headerLabel = "Order Received";
+      headerTitle = "Order Placed Successfully!";
+      headerDescription =
+        "Thank you for shopping with Josh Slumber Bliss.";
+      showSuccessIcon = true;
+    } else if (paymentStatus === "paid") {
+      headerLabel = "Payment Confirmed";
+      headerTitle = "Payment Successful!";
+      headerDescription =
+        "Thank you for shopping with Josh Slumber Bliss.";
+      showSuccessIcon = true;
+    } else if (paymentStatus === "pending") {
+      headerTitle = "Payment Pending";
+      headerDescription =
+        "Your payment has not yet been confirmed.";
+    } else if (paymentStatus === "failed") {
+      headerTitle = "Payment Unsuccessful";
+      headerDescription =
+        "Your order has not been confirmed as paid.";
+    } else if (paymentStatus === "reversed") {
+      headerTitle = "Payment Requires Assistance";
+      headerDescription =
+        "Please contact us before attempting another payment.";
+    }
+  }
+
   return (
     <main className="bg-background px-4 py-7 text-text-main sm:px-6 sm:py-10">
       <section className="mx-auto w-full max-w-xl">
@@ -224,20 +273,30 @@ function OrderSuccessContent() {
             {/* SUCCESS HEADER */}
             <div className="flex items-start gap-4">
               <div className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-brand-yellow text-brand-navy">
-                <Check size={30} strokeWidth={3} />
+                {confirmationState === "loading" ? (
+                  <div
+                    className="h-7 w-7 animate-spin rounded-full border-4 border-brand-navy/20 border-t-brand-navy"
+                    role="status"
+                    aria-label="Checking order"
+                  />
+                ) : showSuccessIcon ? (
+                  <Check size={30} strokeWidth={3} />
+                ) : (
+                  <Info size={28} strokeWidth={2.5} />
+                )}
               </div>
 
               <div className="min-w-0 flex-1">
                 <p className="text-[10px] font-extrabold uppercase tracking-[0.18em] text-brand-navy/60">
-                  Order Received
+                  {headerLabel}
                 </p>
 
                 <h1 className="mt-1 text-2xl font-extrabold leading-tight tracking-tight text-brand-navy sm:text-[28px]">
-                  Order Placed Successfully!
+                  {headerTitle}
                 </h1>
 
                 <p className="mt-2 text-sm leading-5 text-text-muted">
-                  Thank you for shopping with Josh Slumber Bliss.
+                  {headerDescription}
                 </p>
               </div>
             </div>

@@ -1,5 +1,6 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import Link from "next/link";
 import { useEffect, useState } from "react";
 
@@ -12,7 +13,7 @@ export type HeroSlide = {
   is_active: boolean;
 };
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = BACKEND_BASE_URL;
 const ROTATION_TIME = 3000;
 
 function getSlideImage(slide: HeroSlide) {

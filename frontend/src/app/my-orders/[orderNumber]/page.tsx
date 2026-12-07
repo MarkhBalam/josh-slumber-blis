@@ -1,11 +1,11 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useParams } from "next/navigation";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+const API_URL = BACKEND_BASE_URL;
 
 type ProductImage = {
   image_path: string;
@@ -258,140 +258,71 @@ export default function CustomerOrderPage() {
               : STAGES[currentIndex].description}
           </p>
 
-          <div className="mt-7">
-            <div className="mb-3 flex justify-between text-xs font-semibold text-text-muted">
-              <span>Order Progress</span>
-              <span>
-                {cancelled
-                  ? "Cancelled"
-                  : `Stage ${currentIndex + 1} of ${STAGES.length}`}
-              </span>
-            </div>
+          {!cancelled && (
+            <>
+              <div className="mt-7">
+                <div className="mb-3 flex justify-between text-xs font-semibold text-text-muted">
+                  <span>Order Progress</span>
+                  <span>
+                    {cancelled
+                      ? "Cancelled"
+                      : `Stage ${currentIndex + 1} of ${STAGES.length}`}
+                  </span>
+                </div>
 
-            <div
-              role="progressbar"
-              aria-label="Order progress"
-              aria-valuemin={0}
-              aria-valuemax={100}
-              aria-valuenow={progress}
-              className="h-3 overflow-hidden rounded-full bg-border-soft"
-            >
-              <div
-                className={`h-full rounded-full transition-all ${
-                  cancelled ? "bg-danger" : "bg-brand-navy"
-                }`}
-                style={{ width: `${progress}%` }}
-              />
-            </div>
-          </div>
-
-          <div className="mt-6 md:mt-8">
-            <div className="relative hidden md:grid md:grid-cols-5 md:gap-3">
-              <div
-                aria-hidden="true"
-                className="absolute left-[10%] right-[10%] top-5 h-0.5 bg-border-soft"
-              >
                 <div
-                  className={`h-full ${cancelled ? "bg-danger" : "bg-brand-navy"}`}
-                  style={{ width: `${progress}%` }}
-                />
+                  role="progressbar"
+                  aria-label="Order progress"
+                  aria-valuemin={0}
+                  aria-valuemax={100}
+                  aria-valuenow={progress}
+                  className="h-3 overflow-hidden rounded-full bg-border-soft"
+                >
+                  <div
+                    className={`h-full rounded-full transition-all ${
+                      cancelled ? "bg-danger" : "bg-brand-navy"
+                    }`}
+                    style={{ width: `${progress}%` }}
+                  />
+                </div>
               </div>
 
-              {STAGES.map((stage, index) => {
-                const complete = !cancelled && index < currentIndex;
-                const current = !cancelled && index === currentIndex;
-                const date = stageDates[stage.key];
-
-                return (
+              <div className="mt-6 md:mt-8">
+                <div className="relative hidden md:grid md:grid-cols-5 md:gap-3">
                   <div
-                    key={stage.key}
-                    className="relative flex min-w-0 flex-col items-center text-center"
+                    aria-hidden="true"
+                    className="absolute left-[10%] right-[10%] top-5 h-0.5 bg-border-soft"
                   >
                     <div
-                      className={`z-10 flex h-10 w-10 items-center justify-center rounded-full border-2 text-sm font-bold ${
-                        complete
-                          ? "border-brand-navy bg-brand-navy text-brand-yellow"
-                          : current
-                            ? "border-brand-yellow bg-brand-yellow text-brand-navy"
-                            : "border-border-soft bg-background text-text-muted"
-                      }`}
-                    >
-                      {complete ? "✓" : current ? "●" : index + 1}
-                    </div>
-
-                    <h3
-                      className={`mt-3 text-sm font-bold ${
-                        complete || current
-                          ? "text-brand-navy"
-                          : "text-text-muted"
-                      }`}
-                    >
-                      {stage.label}
-                    </h3>
-
-                    {current && (
-                      <span className="mt-2 rounded-full bg-brand-yellow px-2.5 py-1 text-[10px] font-bold uppercase text-brand-navy">
-                        In Progress
-                      </span>
-                    )}
-
-                    <p className="mt-2 text-xs leading-5 text-text-muted">
-                      {stage.description}
-                    </p>
-
-                    {complete && date && (
-                      <p className="mt-2 text-xs font-semibold text-text-muted">
-                        {formatDate(date)}
-                      </p>
-                    )}
-
-                    {complete && !date && (
-                      <p className="mt-2 text-xs font-semibold text-success">
-                        Completed
-                      </p>
-                    )}
+                      className={`h-full ${cancelled ? "bg-danger" : "bg-brand-navy"}`}
+                      style={{ width: `${progress}%` }}
+                    />
                   </div>
-                );
-              })}
-            </div>
 
-            <div className="space-y-0 md:hidden">
-              {STAGES.map((stage, index) => {
-                const complete = !cancelled && index < currentIndex;
-                const current = !cancelled && index === currentIndex;
-                const date = stageDates[stage.key];
-                const last = index === STAGES.length - 1;
+                  {STAGES.map((stage, index) => {
+                    const complete = !cancelled && index < currentIndex;
+                    const current = !cancelled && index === currentIndex;
+                    const date = stageDates[stage.key];
 
-                return (
-                  <div key={stage.key} className="flex gap-4">
-                    <div className="flex flex-col items-center">
+                    return (
                       <div
-                        className={`z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
-                          complete
-                            ? "border-brand-navy bg-brand-navy text-brand-yellow"
-                            : current
-                              ? "border-brand-yellow bg-brand-yellow text-brand-navy"
-                              : "border-border-soft bg-background text-text-muted"
-                        }`}
+                        key={stage.key}
+                        className="relative flex min-w-0 flex-col items-center text-center"
                       >
-                        {complete ? "✓" : current ? "●" : index + 1}
-                      </div>
-
-                      {!last && (
                         <div
-                          className={`min-h-12 w-0.5 flex-1 ${
-                            index < currentIndex && !cancelled
-                              ? "bg-brand-navy"
-                              : "bg-border-soft"
+                          className={`z-10 flex h-10 w-10 items-center justify-center rounded-full border-2 text-sm font-bold ${
+                            complete
+                              ? "border-brand-navy bg-brand-navy text-brand-yellow"
+                              : current
+                                ? "border-brand-yellow bg-brand-yellow text-brand-navy"
+                                : "border-border-soft bg-background text-text-muted"
                           }`}
-                        />
-                      )}
-                    </div>
+                        >
+                          {complete ? "✓" : current ? "●" : index + 1}
+                        </div>
 
-                    <div className={`min-w-0 flex-1 ${last ? "" : "pb-4"}`}>
-                      <div className="flex flex-wrap items-center gap-2">
                         <h3
-                          className={`font-bold ${
+                          className={`mt-3 text-sm font-bold ${
                             complete || current
                               ? "text-brand-navy"
                               : "text-text-muted"
@@ -401,39 +332,112 @@ export default function CustomerOrderPage() {
                         </h3>
 
                         {current && (
-                          <span className="rounded-full bg-brand-yellow px-2.5 py-1 text-[10px] font-bold uppercase text-brand-navy">
-                            Current
+                          <span className="mt-2 rounded-full bg-brand-yellow px-2.5 py-1 text-[10px] font-bold uppercase text-brand-navy">
+                            In Progress
                           </span>
                         )}
+
+                        <p className="mt-2 text-xs leading-5 text-text-muted">
+                          {stage.description}
+                        </p>
+
+                        {complete && date && (
+                          <p className="mt-2 text-xs font-semibold text-text-muted">
+                            {formatDate(date)}
+                          </p>
+                        )}
+
+                        {complete && !date && (
+                          <p className="mt-2 text-xs font-semibold text-success">
+                            Completed
+                          </p>
+                        )}
                       </div>
+                    );
+                  })}
+                </div>
 
-                      <p className="mt-1 text-sm text-text-muted">
-                        {stage.description}
-                      </p>
+                <div className="space-y-0 md:hidden">
+                  {STAGES.map((stage, index) => {
+                    const complete = !cancelled && index < currentIndex;
+                    const current = !cancelled && index === currentIndex;
+                    const date = stageDates[stage.key];
+                    const last = index === STAGES.length - 1;
 
-                      {complete && date && (
-                        <p className="mt-2 text-xs font-semibold text-text-muted">
-                          {formatDate(date)}
-                        </p>
-                      )}
+                    return (
+                      <div key={stage.key} className="flex gap-4">
+                        <div className="flex flex-col items-center">
+                          <div
+                            className={`z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold ${
+                              complete
+                                ? "border-brand-navy bg-brand-navy text-brand-yellow"
+                                : current
+                                  ? "border-brand-yellow bg-brand-yellow text-brand-navy"
+                                  : "border-border-soft bg-background text-text-muted"
+                            }`}
+                          >
+                            {complete ? "✓" : current ? "●" : index + 1}
+                          </div>
 
-                      {current && (
-                        <p className="mt-2 text-xs font-semibold text-brand-navy">
-                          In Progress
-                        </p>
-                      )}
+                          {!last && (
+                            <div
+                              className={`min-h-12 w-0.5 flex-1 ${
+                                index < currentIndex && !cancelled
+                                  ? "bg-brand-navy"
+                                  : "bg-border-soft"
+                              }`}
+                            />
+                          )}
+                        </div>
 
-                      {complete && !date && (
-                        <p className="mt-2 text-xs font-semibold text-success">
-                          Completed
-                        </p>
-                      )}
-                    </div>
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+                        <div className={`min-w-0 flex-1 ${last ? "" : "pb-4"}`}>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <h3
+                              className={`font-bold ${
+                                complete || current
+                                  ? "text-brand-navy"
+                                  : "text-text-muted"
+                              }`}
+                            >
+                              {stage.label}
+                            </h3>
+
+                            {current && (
+                              <span className="rounded-full bg-brand-yellow px-2.5 py-1 text-[10px] font-bold uppercase text-brand-navy">
+                                Current
+                              </span>
+                            )}
+                          </div>
+
+                          <p className="mt-1 text-sm text-text-muted">
+                            {stage.description}
+                          </p>
+
+                          {complete && date && (
+                            <p className="mt-2 text-xs font-semibold text-text-muted">
+                              {formatDate(date)}
+                            </p>
+                          )}
+
+                          {current && (
+                            <p className="mt-2 text-xs font-semibold text-brand-navy">
+                              In Progress
+                            </p>
+                          )}
+
+                          {complete && !date && (
+                            <p className="mt-2 text-xs font-semibold text-success">
+                              Completed
+                            </p>
+                          )}
+                        </div>
+                      </div>
+                    );
+                  })}
+                </div>
+              </div>
+            </>
+          )}
 
           {cancelled && order.cancelled_at && (
             <p className="mt-5 rounded-2xl bg-danger/10 p-4 text-sm font-semibold text-danger">

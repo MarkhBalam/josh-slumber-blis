@@ -2,9 +2,10 @@
 
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import { BACKEND_BASE_URL } from "@/lib/api";
 import { useParams, useRouter } from "next/navigation";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = BACKEND_BASE_URL;
 
 type ProductImage = {
   id: number;
@@ -137,6 +138,31 @@ function formatText(value: string) {
         word.charAt(0).toUpperCase() + word.slice(1)
     )
     .join(" ");
+}
+
+function formatPaymentMethod(method: string) {
+  switch (method) {
+    case "cash_on_delivery":
+      return "Cash on Delivery";
+
+    case "mobile_money":
+      return "Mobile Money";
+
+    case "mtn_mobile_money":
+      return "MTN Mobile Money";
+
+    case "airtel_money":
+      return "Airtel Money";
+
+    case "bank_transfer":
+      return "Bank Transfer";
+
+    case "card":
+      return "Card";
+
+    default:
+      return formatText(method);
+  }
 }
 
 function getProductImage(item: OrderItem) {
@@ -582,6 +608,86 @@ export default function AdminOrderDetailPage() {
     },
   ];
 
+  const renderTimeline = () => (
+    <div className="space-y-0">
+                  {timeline.map((step, index) => {
+                  const isLast =
+                    index === timeline.length - 1;
+
+                  return (
+                    <div
+                      key={step.label}
+                      className="relative flex gap-5"
+                    >
+                      {/* Timeline marker */}
+                      <div className="flex flex-col items-center">
+                        <div
+                          className={[
+                            "relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold",
+                            step.complete
+                              ? "border-brand-navy bg-brand-navy text-white"
+                              : "border-slate-200 bg-white text-slate-300",
+                          ].join(" ")}
+                        >
+                          {step.complete ? "✓" : index + 1}
+                        </div>
+
+                        {!isLast && (
+                          <div
+                            className={[
+                              "min-h-16 w-0.5 flex-1",
+                              step.complete
+                                ? "bg-brand-navy"
+                                : "bg-black/10",
+                            ].join(" ")}
+                          />
+                        )}
+                      </div>
+
+                      {/* Timeline content */}
+                      <div
+                        className={[
+                          "min-w-0 flex-1",
+                          !isLast ? "pb-8" : "",
+                        ].join(" ")}
+                      >
+                        <div className="flex flex-wrap items-start justify-between gap-3">
+                          <div>
+                            <p
+                              className={[
+                                "font-bold",
+                                step.complete
+                                  ? "text-black"
+                                  : "text-gray-400",
+                              ].join(" ")}
+                            >
+                              {step.label}
+                            </p>
+
+                            <p className="mt-1 text-sm text-gray-500">
+                              {step.description}
+                            </p>
+                          </div>
+
+                          <div className="text-right">
+                            {step.date ? (
+                              <p className="text-sm font-semibold text-gray-700">
+                                {formatDate(step.date)}
+                              </p>
+                            ) : (
+                              <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-400">
+                                Not yet
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  );
+                  })}
+                </div>
+  );
+
   /*
   |--------------------------------------------------------------------------
   | UI
@@ -705,7 +811,7 @@ export default function AdminOrderDetailPage() {
                 </div>
               </div>
 
-              <details className="group mt-4 lg:mt-8" open={undefined}>
+              <details className="group mt-4 lg:hidden">
                 <summary className="cursor-pointer list-none rounded-xl border border-slate-200 px-4 py-3 text-sm font-semibold text-brand-navy marker:hidden lg:hidden">
                   <span className="flex items-center justify-between">
                     <span>View Full Timeline</span>
@@ -714,84 +820,15 @@ export default function AdminOrderDetailPage() {
                   </span>
                 </summary>
 
-                <div className="mt-5 hidden group-open:block lg:mt-0 lg:!block">
-                  {timeline.map((step, index) => {
-                  const isLast =
-                    index === timeline.length - 1;
-
-                  return (
-                    <div
-                      key={step.label}
-                      className="relative flex gap-5"
-                    >
-                      {/* Timeline marker */}
-                      <div className="flex flex-col items-center">
-                        <div
-                          className={[
-                            "relative z-10 flex h-10 w-10 shrink-0 items-center justify-center rounded-full border-2 text-sm font-bold",
-                            step.complete
-                              ? "border-brand-navy bg-brand-navy text-white"
-                              : "border-slate-200 bg-white text-slate-300",
-                          ].join(" ")}
-                        >
-                          {step.complete ? "✓" : index + 1}
-                        </div>
-
-                        {!isLast && (
-                          <div
-                            className={[
-                              "min-h-16 w-0.5 flex-1",
-                              step.complete
-                                ? "bg-brand-navy"
-                                : "bg-black/10",
-                            ].join(" ")}
-                          />
-                        )}
-                      </div>
-
-                      {/* Timeline content */}
-                      <div
-                        className={[
-                          "min-w-0 flex-1",
-                          !isLast ? "pb-8" : "",
-                        ].join(" ")}
-                      >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <p
-                              className={[
-                                "font-bold",
-                                step.complete
-                                  ? "text-black"
-                                  : "text-gray-400",
-                              ].join(" ")}
-                            >
-                              {step.label}
-                            </p>
-
-                            <p className="mt-1 text-sm text-gray-500">
-                              {step.description}
-                            </p>
-                          </div>
-
-                          <div className="text-right">
-                            {step.date ? (
-                              <p className="text-sm font-semibold text-gray-700">
-                                {formatDate(step.date)}
-                              </p>
-                            ) : (
-                              <span className="rounded-full bg-gray-100 px-3 py-1 text-xs font-semibold text-gray-400">
-                                Not yet
-                              </span>
-                            )}
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  );
-                  })}
+                <div className="mt-5">
+                  {renderTimeline()}
                 </div>
               </details>
+
+              {/* Desktop timeline */}
+              <div className="mt-8 hidden lg:block">
+                {renderTimeline()}
+              </div>
             </section>
 
             {/* Items */}
@@ -953,6 +990,7 @@ export default function AdminOrderDetailPage() {
 
                 <select
                   value={orderStatus}
+                  disabled={saving}
                   onChange={(event) => {
                     setOrderStatus(event.target.value);
                     setSuccess("");
@@ -969,9 +1007,18 @@ export default function AdminOrderDetailPage() {
 
                     return (
                       status.value === order.order_status ||
-                      status.value === nextStatus[order.order_status] ||
-                      (status.value === "cancelled" &&
-                        !["delivered", "cancelled"].includes(order.order_status))
+                      (
+                        status.value === nextStatus[order.order_status] &&
+                        (
+                          order.payment_method === "cash_on_delivery" ||
+                          order.payment_status === "paid"
+                        )
+                      ) ||
+                      (
+                        status.value === "cancelled" &&
+                        order.payment_status !== "paid" &&
+                        !["delivered", "cancelled"].includes(order.order_status)
+                      )
                     );
                   }).map((status) => (
                     <option
@@ -999,6 +1046,18 @@ export default function AdminOrderDetailPage() {
 
                   </div>
                 </div>
+
+              {order.payment_method !== "cash_on_delivery" &&
+                order.payment_status !== "paid" &&
+                !["cancelled", "delivered"].includes(order.order_status) && (
+                  <div className="mt-4 rounded-xl border border-amber-200 bg-amber-50 p-3">
+                    <p className="text-xs font-semibold leading-5 text-amber-800">
+                      Online payment has not been confirmed.
+                      Do not fulfil this order until payment
+                      is verified.
+                    </p>
+                  </div>
+                )}
 
               <button
                 type="button"
@@ -1028,7 +1087,7 @@ export default function AdminOrderDetailPage() {
                 </p>
 
                 <p className="mt-2 font-bold">
-                  {formatText(order.payment_method)}
+                  {formatPaymentMethod(order.payment_method)}
                 </p>
 
                 {order.paid_at && (

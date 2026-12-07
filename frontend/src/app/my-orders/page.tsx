@@ -1,10 +1,10 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import Link from "next/link";
 
-const API_URL =
-  process.env.NEXT_PUBLIC_API_URL || "http://127.0.0.1:8000";
+const API_URL = BACKEND_BASE_URL;
 
 type ProductImage = {
   image_path: string;
@@ -193,15 +193,17 @@ export default function MyOrdersPage() {
   useEffect(() => {
     if (!searched || error || loading) return;
 
-    const frame = requestAnimationFrame(() => {
+    const timer = window.setTimeout(() => {
       resultsRef.current?.scrollIntoView({
-        behavior: "smooth",
+        behavior: window.matchMedia(
+          "(prefers-reduced-motion: reduce)"
+        ).matches ? "instant" : "smooth",
         block: "start",
       });
-    });
+    }, 350);
 
-    return () => cancelAnimationFrame(frame);
-  }, [searched, error, loading]);
+    return () => window.clearTimeout(timer);
+  }, [searched, error, loading, orders]);
 
   const activeOrders = useMemo(
     () =>
@@ -252,6 +254,10 @@ export default function MyOrdersPage() {
 
       if (!response.ok) {
         throw new Error(data.message || "Unable to find orders.");
+      }
+
+      if (document.activeElement instanceof HTMLElement) {
+        document.activeElement.blur();
       }
 
       setOrders(data.data ?? []);

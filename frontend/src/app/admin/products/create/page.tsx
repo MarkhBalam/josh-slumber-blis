@@ -1,5 +1,6 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import {
   FormEvent,
   useEffect,
@@ -230,7 +231,7 @@ export default function CreateProductPage() {
     async function loadCategories() {
       try {
         const response = await fetch(
-          "http://127.0.0.1:8000/api/categories",
+          `${BACKEND_BASE_URL}/api/categories`,
           {
             headers: {
               Accept: "application/json",
@@ -717,7 +718,7 @@ export default function CreateProductPage() {
       */
 
       const response = await fetch(
-        "http://127.0.0.1:8000/api/admin/products",
+        `${BACKEND_BASE_URL}/api/admin/products`,
         {
           method: "POST",
 

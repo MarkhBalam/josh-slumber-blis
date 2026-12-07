@@ -1,5 +1,6 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import { FormEvent, useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
@@ -21,7 +22,7 @@ export default function AdminLoginPage() {
 
     try {
       const response = await fetch(
-        "http://127.0.0.1:8000/api/admin/login",
+        `${BACKEND_BASE_URL}/api/admin/login`,
         {
           method: "POST",
           headers: {

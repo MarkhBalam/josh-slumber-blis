@@ -1,6 +1,7 @@
 
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import Link from "next/link";
 import {
   ArrowLeft,
@@ -28,7 +29,7 @@ function getCartImageUrl(imagePath?: string | null) {
     return imagePath;
   }
 
-  return `http://127.0.0.1:8000/storage/${imagePath}`;
+  return `${BACKEND_BASE_URL}/storage/${imagePath}`;
 }
 
 export default function CartPage() {

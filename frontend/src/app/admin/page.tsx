@@ -1,10 +1,17 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
+import {
+  PackagePlus,
+  Truck,
+  Wallet,
+  PackageCheck,
+} from "lucide-react";
 import { useRouter } from "next/navigation";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = BACKEND_BASE_URL;
 
 type AdminUser = {
   id: number;
@@ -79,22 +86,83 @@ function Status({
   );
 }
 
+const metricStyles = {
+  incoming: {
+    icon: PackagePlus,
+    card: "border-amber-200 bg-amber-50",
+    iconBox: "bg-amber-100 text-amber-700",
+    label: "text-amber-800",
+    pattern: "border-amber-500/10",
+  },
+  progress: {
+    icon: Truck,
+    card: "border-brand-navy/10 bg-brand-navy/[0.05]",
+    iconBox: "bg-brand-navy/10 text-brand-navy",
+    label: "text-brand-navy",
+    pattern: "border-brand-navy/[0.07]",
+  },
+  paid: {
+    icon: Wallet,
+    card: "border-emerald-200 bg-emerald-50",
+    iconBox: "bg-emerald-100 text-emerald-700",
+    label: "text-emerald-800",
+    pattern: "border-emerald-600/10",
+  },
+  products: {
+    icon: PackageCheck,
+    card: "border-brand-navy/10 bg-white",
+    iconBox: "bg-slate-100 text-brand-navy",
+    label: "text-brand-navy",
+    pattern: "border-brand-navy/[0.06]",
+  },
+};
+
 function Metric({
   label,
   value,
   detail,
+  tone,
 }: {
   label: string;
   value: string;
   detail: string;
+  tone: keyof typeof metricStyles;
 }) {
+  const style = metricStyles[tone];
+  const Icon = style.icon;
+
   return (
-    <div className="rounded-2xl border border-brand-navy/10 bg-white p-3 sm:p-5">
-      <p className="text-sm font-medium text-slate-500">{label}</p>
-      <p className="mt-2 break-words text-xl font-extrabold tracking-tight text-brand-navy sm:mt-3 sm:text-2xl">
-        {value}
-      </p>
-      <p className="mt-2 text-xs text-slate-500">{detail}</p>
+    <div
+      className={`relative min-w-0 overflow-hidden rounded-2xl border p-2.5 sm:p-5 ${style.card}`}
+    >
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute -right-10 -top-10 h-28 w-28"
+      >
+        <div className={`absolute inset-0 rounded-full border-[7px] ${style.pattern}`} />
+        <div className={`absolute inset-3 rounded-full border-[6px] ${style.pattern}`} />
+        <div className={`absolute inset-6 rounded-full border-[5px] ${style.pattern}`} />
+      </div>
+
+      <div className="relative z-10">
+        <div
+          className={`mb-1.5 flex h-7 w-7 items-center justify-center rounded-lg sm:mb-3 sm:h-10 sm:w-10 sm:rounded-xl ${style.iconBox}`}
+        >
+          <Icon className="h-4 w-4 sm:h-5 sm:w-5" strokeWidth={1.8} aria-hidden="true" />
+        </div>
+
+        <p className={`text-xs font-semibold sm:text-sm ${style.label}`}>
+          {label}
+        </p>
+
+        <p className="mt-1 break-words text-lg sm:mt-1.5 font-extrabold tracking-tight text-brand-navy sm:text-2xl">
+          {value}
+        </p>
+
+        <p className="mt-1 text-xs leading-tight text-slate-600 sm:mt-1.5 sm:leading-relaxed">
+          {detail}
+        </p>
+      </div>
     </div>
   );
 }
@@ -240,7 +308,7 @@ export default function AdminPage() {
 
   return (
     <main className="min-h-screen bg-background">
-      <div className="mx-auto max-w-7xl space-y-7 px-5 py-8 sm:px-8">
+      <div className="mx-auto max-w-7xl space-y-4 px-5 py-5 sm:space-y-7 sm:px-8 sm:py-8">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div>
             <h1 className="text-3xl font-extrabold text-brand-navy">
@@ -268,21 +336,25 @@ export default function AdminPage() {
 
         <section className="grid grid-cols-2 gap-3 xl:grid-cols-4">
           <Metric
+            tone="incoming"
             label="Incoming orders"
             value={String(incomingOrders.length)}
             detail="Awaiting confirmation"
           />
           <Metric
+            tone="progress"
             label="Orders in progress"
             value={String(inProgressOrders.length)}
             detail="Confirmed, processing or dispatched"
           />
           <Metric
+            tone="paid"
             label="Paid order value"
             value={money(paidValue)}
             detail="Orders with confirmed paid status"
           />
           <Metric
+            tone="products"
             label="Active products"
             value={String(activeProducts)}
             detail={`${products.length} products in catalogue`}

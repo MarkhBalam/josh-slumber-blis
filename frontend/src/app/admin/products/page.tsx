@@ -1,5 +1,6 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -46,7 +47,7 @@ type Product = {
 
 type StatusFilter = "all" | "active" | "inactive";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = BACKEND_BASE_URL;
 
 function formatPrice(value: string | number) {
   return `UGX ${Number(value).toLocaleString("en-UG")}`;

@@ -1,11 +1,12 @@
 "use client";
 
+import { BACKEND_BASE_URL } from "@/lib/api";
 import { ChangeEvent, FormEvent, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { ImageIcon } from "lucide-react";
 import { useRouter } from "next/navigation";
 
-const API_URL = "http://127.0.0.1:8000";
+const API_URL = BACKEND_BASE_URL;
 
 type HeroSlide = {
   id: number;
